@@ -17,8 +17,10 @@ VALUES (
     $3,
     $4
 )
-ON CONFLICT (item_id) DO UPDATE SET quantity = transaction_items.quantity + EXCLUDED.quantity
-RETURNING item_id, transaction_id, quantity, price
+ON CONFLICT (transaction_id, item_id)
+DO UPDATE SET
+    quantity = transaction_items.quantity + EXCLUDED.quantity
+RETURNING id, item_id, transaction_id, quantity, price
 `
 
 type AddItemTransParams struct {
@@ -43,6 +45,7 @@ func (q *Queries) AddItemTrans(ctx context.Context, arg AddItemTransParams) ([]T
 	for rows.Next() {
 		var i TransactionItem
 		if err := rows.Scan(
+			&i.ID,
 			&i.ItemID,
 			&i.TransactionID,
 			&i.Quantity,

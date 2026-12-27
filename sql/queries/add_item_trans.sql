@@ -6,5 +6,7 @@ VALUES (
     $3,
     $4
 )
-ON CONFLICT (item_id) DO UPDATE SET quantity = transaction_items.quantity + EXCLUDED.quantity
+ON CONFLICT (transaction_id, item_id)
+DO UPDATE SET
+    quantity = transaction_items.quantity + EXCLUDED.quantity
 RETURNING *;

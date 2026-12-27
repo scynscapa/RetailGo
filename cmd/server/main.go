@@ -614,13 +614,17 @@ func (cfg *apiConfig) handleAddItemTrans(w http.ResponseWriter, req *http.Reques
 	}
 	transId := int32(transIdInt)
 
+	// type parameters struct {
+	// 	Upc      string `json:"upc"`
+	// 	Quantity int32  `json:"quantity"`
+	// }
 	type parameters struct {
-		Upc      string `json:"upc"`
-		Quantity int32  `json:"quantity"`
+		ItemID   int32 `json:"item_id"`
+		Quantity int32 `json:"quantity"`
 	}
 
 	decoder := json.NewDecoder(req.Body)
-	params := parameters{}
+	params := []parameters{}
 
 	err = decoder.Decode(&params)
 	if err != nil {
@@ -628,20 +632,27 @@ func (cfg *apiConfig) handleAddItemTrans(w http.ResponseWriter, req *http.Reques
 		return
 	}
 
-	itemToAdd, err := cfg.dbQueries.GetItemByUpc(req.Context(), params.Upc)
-	totalPrice := itemToAdd.ItemRetail * float64(params.Quantity)
+	for _, i := range params {
+		totalPrice := 0.00
+		// itemToAdd, err := cfg.dbQueries.GetItemByUpc(req.Context(), i.Upc)
+		itemToAdd, err := cfg.dbQueries.GetItemById(req.Context(), i.ItemID)
+		if err != nil {
+			RespondWithError(w, http.StatusInternalServerError, "Error adding item to transaction", err)
+			return
+		}
+		totalPrice += itemToAdd.ItemRetail * float64(i.Quantity)
+		transParams := database.AddItemTransParams{
+			ItemID:        itemToAdd.ItemID,
+			TransactionID: transId,
+			Quantity:      i.Quantity,
+			Price:         totalPrice,
+		}
 
-	transParams := database.AddItemTransParams{
-		ItemID:        itemToAdd.ItemID,
-		TransactionID: transId,
-		Quantity:      params.Quantity,
-		Price:         totalPrice,
-	}
-
-	_, err = cfg.dbQueries.AddItemTrans(req.Context(), transParams)
-	if err != nil {
-		RespondWithError(w, http.StatusInternalServerError, "Error adding items", err)
-		return
+		_, err = cfg.dbQueries.AddItemTrans(req.Context(), transParams)
+		if err != nil {
+			RespondWithError(w, http.StatusInternalServerError, "Error adding items", err)
+			return
+		}
 	}
 
 	transaction, err := cfg.dbQueries.GetTransById(req.Context(), transId)

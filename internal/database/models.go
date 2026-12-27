@@ -30,6 +30,7 @@ type Transaction struct {
 }
 
 type TransactionItem struct {
+	ID            int32
 	ItemID        int32
 	TransactionID int32
 	Quantity      int32

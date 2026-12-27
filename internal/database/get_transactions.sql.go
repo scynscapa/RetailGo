@@ -7,26 +7,34 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
 const getTransactions = `-- name: GetTransactions :many
-WITH MultiItemSales AS (
-    SELECT transaction_id 
-    FROM transaction_items 
-    GROUP BY transaction_id 
-    HAVING COUNT(item_id) > 1
-)
-SELECT t.transaction_id, t.transaction_date, ti.item_id, ti.quantity 
-FROM transactions t 
+SELECT 
+    t.transaction_id,
+    t.customer_id,
+    t.transaction_date,
+    jsonb_agg(
+        jsonb_build_object(
+            'item_id', ti.item_id,
+            'transaction_id', ti.transaction_id,
+            'quantity', ti.quantity,
+            'price', ti.price
+        ) ORDER BY ti.item_id
+    ) AS items
+FROM transactions t
 JOIN transaction_items ti ON t.transaction_id = ti.transaction_id
+GROUP BY t.transaction_id, t.customer_id, t.transaction_date
+HAVING COUNT(ti.quantity) > 0
 `
 
 type GetTransactionsRow struct {
 	TransactionID   int32
+	CustomerID      int32
 	TransactionDate time.Time
-	ItemID          int32
-	Quantity        int32
+	Items           json.RawMessage
 }
 
 func (q *Queries) GetTransactions(ctx context.Context) ([]GetTransactionsRow, error) {
@@ -40,9 +48,9 @@ func (q *Queries) GetTransactions(ctx context.Context) ([]GetTransactionsRow, er
 		var i GetTransactionsRow
 		if err := rows.Scan(
 			&i.TransactionID,
+			&i.CustomerID,
 			&i.TransactionDate,
-			&i.ItemID,
-			&i.Quantity,
+			&i.Items,
 		); err != nil {
 			return nil, err
 		}

@@ -91,4 +91,4 @@ Prerequisites:
 ---
 
 ## Client
-Not yet implemented
+A very basic frontend is available in my [RetailGo-Frontend](https://github.com/scynscapa/RetailGo-Frontend) repo.
